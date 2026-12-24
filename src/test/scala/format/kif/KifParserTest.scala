@@ -485,6 +485,30 @@ ${uwate}番
       }
       parser("1 ７六歩(77) (0:9223372036854775.8075/0:0:01)") must beInvalid
     }
+    "step time with hours" in {
+      val expected = Duration.ofSeconds(3605L)
+      forall(
+        List(
+          ("1:00:05/01:00:05", expected, Some(expected)),
+          (" 1:00:05 / 01:00:05 ", expected, Some(expected)),
+          ("01:00:05/", expected, None),
+          ("1:00:05", expected, None),
+          ("1:00:05.5/1:00:05.5", expected.plusMillis(500L), Some(expected.plusMillis(500L))),
+          ("60:05/01:00:05", expected, Some(expected)),
+        ),
+      ) { case (clock, spent, total) =>
+        parser(
+          s"1 ７六歩(77) ($clock)\n2 投了 ($clock)\n変化：1手\n1 ２六歩(27) ($clock)",
+        ) must beValid.like { case p =>
+          val step = p.parsedSteps.value.head
+          forall(List(step, step.metas.variations.head.value.head)) { s =>
+            s.metas.timeSpent must beSome(spent)
+            s.metas.timeTotal must_== total
+          }
+          p.parsedSteps.value must haveSize(1)
+        }
+      }
+    }
     "both times" in {
       parser("""29 ４八玉(59) (2:25/0:8:23)""") must beValid.like {
         case ParsedNotation(ParsedSteps(List(step)), _, _, _, _) =>

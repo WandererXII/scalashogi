@@ -464,7 +464,9 @@ object KifParser {
       numbersS.r.findPrefixOf(n).fold(0)(KifUtils.kanjiToInt _)
     }
 
-    private val clockMinuteSecondRegex     = """(\d++):(\d+(?:\.\d+)?)""".r
+    private val clockMinuteSecondRegex = """(\d++):(\d+(?:\.\d+)?)""".r
+    // Only colons, so 1:05.006 is still read as minutes and seconds
+    private val spentHourMinuteSecondRegex = """(\d++):(\d++):(\d+(?:\.\d+)?)""".r
     private val clockHourMinuteSecondRegex = """(\d++):(\d++)[:\.](\d+(?:\.\d+)?)""".r
 
     private def readDuration(hours: String, minutes: String, seconds: String): Option[Duration] =
@@ -495,7 +497,9 @@ object KifParser {
     def clock: Parser[(Option[Duration], Option[Duration])] =
       as("clock") {
         """[\(（]\s*""".r ~>
-          clockMinuteSecondRegex ~ opt("/") ~ opt(clockHourMinuteSecondRegex) <~
+          (spentHourMinuteSecondRegex | clockMinuteSecondRegex) ~ opt("/") ~ opt(
+            clockHourMinuteSecondRegex,
+          ) <~
           """\s*[\)）]\+?""".r >> { case spent ~ _ ~ total =>
             (parseClock(spent), total.traverse(parseClock)) match {
               case (Some(s), Some(t)) => success((Some(s), t))
