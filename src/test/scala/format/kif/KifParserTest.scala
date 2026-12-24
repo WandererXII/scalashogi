@@ -825,6 +825,58 @@ ${uwate}番
       }
     }
 
+    "keep a variation after a two-step lion variation on the main line" in {
+      forall(
+        List(
+          "2手目 7五獅子 （←7三）",
+          "2手目一歩目 7四獅子 （←7三）\n2手目二歩目 7五獅子 （←7四）",
+        ),
+      ) { lionMove =>
+        parser(s"""
+1手目 7八歩兵 （←7九）
+2手目 7三歩兵 （←7二）
+3手目 6八歩兵 （←6九）
+4手目 6三歩兵 （←6二）
+変化：2手
+$lionMove
+変化：3手
+3手目 5八歩兵 （←5九）
+        """) must beValid.like { case p =>
+          p.parsedSteps.value.map(_.metas.variations.size) must_== List(0, 1, 1, 0)
+          p.parsedSteps.value(2).metas.variations.head.value.map(_.squares.last) must_==
+            List(Square.SQ5H)
+        }
+      }
+    }
+
+    "keep the comments and clock of the first lion step" in {
+      def lionMove(firstClock: String, secondClock: String) =
+        s"""1手目一歩目 7八獅子 （←7九）$firstClock
+*first
+1手目二歩目 7七獅子 （←7八）$secondClock
+*second"""
+      forall(
+        List(
+          ("", "", None, None),
+          (" (0:05/0:00:05)", "", Some(5L), Some(5L)),
+          ("", " (0:07/0:00:07)", Some(7L), Some(7L)),
+          (" (0:05/0:00:05)", " (0:07/0:00:12)", Some(7L), Some(12L)),
+        ),
+      ) { case (firstClock, secondClock, spent, total) =>
+        val move = lionMove(firstClock, secondClock)
+        parser(s"$move\n変化：1手\n$move") must beValid.like { case p =>
+          val step = p.parsedSteps.value.head
+          forall(List(step, step.metas.variations.head.value.head)) { s =>
+            s.squares must_== List(Square.SQ7I, Square.SQ7H, Square.SQ7G)
+            s.metas.comments must_== List("first", "second")
+            s.metas.timeSpent must_== spent.map(Duration.ofSeconds(_))
+            s.metas.timeTotal must_== total.map(Duration.ofSeconds(_))
+          }
+          p.parsedSteps.value must haveSize(1)
+        }
+      }
+    }
+
     "preserve branch clocks" in {
       forall(List("1:05/0:1:05", "1:05.006/0:1:05.006")) { clock =>
         val expected =

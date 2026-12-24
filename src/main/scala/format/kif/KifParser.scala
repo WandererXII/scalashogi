@@ -258,9 +258,17 @@ object KifParser {
                     parseVariations(pending.getOrElse(start, Nil), lastDest, ply)
                   (parsed, pending - start, hasTooDeepVariation || stepHasTooDeepVariation)
                 }
-              val s1         = s withComments comments withVariations stepVariations
+              // The first lion step is replaced, so its comments and clock are carried over
+              val firstLionMetas = Option.when(lionContinuation)(parsedSteps.head.metas)
+              val s1             = s
+                .withComments(firstLionMetas.fold(comments)(_.comments ::: comments))
+                .withVariations(stepVariations)
               val parsedStep =
-                if (uselessTimes) s1 else s1 withTimeSpent timeSpent withTimeTotal timeTotal
+                if (uselessTimes) s1
+                else
+                  s1
+                    .withTimeSpent(timeSpent orElse firstLionMetas.flatMap(_.timeSpent))
+                    .withTimeTotal(timeTotal orElse firstLionMetas.flatMap(_.timeTotal))
               val newSteps =
                 if (lionContinuation) parsedStep :: parsedSteps.tail
                 else parsedStep :: parsedSteps
@@ -295,6 +303,10 @@ object KifParser {
     var stack: List[Frame] = Nil
     var roots: List[Frame] = Nil
 
+    // The second lion step completes the same move
+    def nbMoves(steps: List[StrStep]): Int =
+      steps.take(1).size + steps.drop(1).count(!_.secondLionMove)
+
     def closeVariation(): Unit = {
       val frame = stack.head
       stack = stack.tail
@@ -310,7 +322,7 @@ object KifParser {
       while (
         stack.headOption.exists { open =>
           val openStart = open.variation.variationStart
-          start <= openStart || start >= openStart + open.variation.steps.size
+          start <= openStart || start >= openStart + nbMoves(open.variation.steps)
         }
       )
         closeVariation()
