@@ -167,6 +167,50 @@ class CsaParserTest extends ShogiTest {
         p.tags(_.Result) must beNone
       }
     }
+    "split consecutive player headers on one line" in {
+      parser("N+Alice,N-Bob\nPI\n+\n+7776FU") must beValid.like { case p =>
+        p.tags(_.Sente) must beSome("Alice")
+        p.tags(_.Gote) must beSome("Bob")
+      }
+    }
+    "keep moves, clocks and termination after a header on the same line" in {
+      parser("PI,+,$EVENT:Cup,+7776FU,T12,%TORYO") must beValid.like { case p =>
+        p.tags(_.Event) must beSome("Cup")
+        p.parsedSteps.value.map(_.metas.timeSpent) must_== List(Some(Duration.ofSeconds(12)))
+        p.tags(_.Termination) must beSome("TORYO")
+      }
+    }
+    "resume splitting after commas within header values" in {
+      parser("$EVENT:Cup, final,$SITE:Tokyo, Japan,PI,-,%TORYO") must beValid.like { case p =>
+        p.tags(_.Event) must beSome("Cup, final")
+        p.tags(_.Site) must beSome("Tokyo, Japan")
+        p.tags(_.Termination) must beSome("TORYO")
+      }
+    }
+    "keep commas in header values" in {
+      parser("""PI,$EVENT:Cup, 2nd round
+        $SITE:Tokyo, final
+        N+Sente, A
+        N-Gote, 7776FU
+        +
+        +7776FU,T12
+        -3334FU,T5,%TORYO
+      """) must beValid.like { case p =>
+        p.tags(_.Event) must beSome("Cup, 2nd round")
+        p.tags(_.Site) must beSome("Tokyo, final")
+        p.tags(_.Sente) must beSome("Sente, A")
+        p.tags(_.Gote) must beSome("Gote, 7776FU")
+        p.tags(_.Termination) must beSome("TORYO")
+        p.parsedSteps.value.map(_.metas.timeSpent) must_==
+          List(12L, 5L).map(s => Some(Duration.ofSeconds(s)))
+      }
+    }
+    "not take commas in header values for the start of the moves" in {
+      parser("$EVENT:Cup, 2nd round\nPI\n+\n+7776FU") must beValid.like { case p =>
+        p.tags(_.Event) must beSome("Cup, 2nd round")
+        p.parsedSteps.value must haveSize(1)
+      }
+    }
     "preserve standard CSA time-control tags" in {
       parser("$TIME_LIMIT:00:10+20\nPI\n+\n+7776FU") must beValid.like { case p =>
         p.tags(_.TimeControl) must beSome("00:10+20")

@@ -35,7 +35,7 @@ object CsaParser {
     try {
       val preprocessed = augmentString(cleanCsa(csa)).linesIterator
         .collect {
-          case l if !l.trim.startsWith("'") => l.replace(",", "\n").trim
+          case l if !l.trim.startsWith("'") => splitStatements(l).trim
           case l                            => l.trim // try to keep ',' in comments
         }
         .filterNot(l =>
@@ -277,6 +277,29 @@ object CsaParser {
       .replace('　', ' ')
       .replace("：", ":")
       .replace(s"\ufeff", "")
+
+  private val headerRegex      = """(?:\$\w+:|N[+-]).*""".r
+  private val positionRegex    = """PI(?:[1-9]{2}[A-Z]{2})*+|P[1-9+-].*|[+-]""".r
+  private val terminationRegex = """%[+-]?\w+""".r
+
+  // Within a header, only split before a recognizable statement. Unsigned
+  // move-like text (e.g. "N-Gote, 7776FU") can be part of a player's name.
+  private def splitStatements(line: String): String = {
+    if (!line.contains(',')) return line
+    val result   = new StringBuilder
+    var inHeader = false
+    line.split(",", -1).foreach { part =>
+      val t      = part.trim
+      val header = headerRegex.matches(t)
+      val split  = !inHeader || header || positionRegex.matches(t) ||
+        ((t.startsWith("+") || t.startsWith("-")) && moveOrDropRegex.matches(t)) ||
+        terminationRegex.matches(t) || t.startsWith("'")
+      if (result.nonEmpty) result.append(if (split) '\n' else ',')
+      result.append(part)
+      if (split) inHeader = header
+    }
+    result.result()
+  }
 
   private def cleanComments(comments: List[String]) =
     comments.map(_.trim.take(2000)).filter(_.nonEmpty)
