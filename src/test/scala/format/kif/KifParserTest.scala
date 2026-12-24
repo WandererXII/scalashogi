@@ -442,6 +442,30 @@ ${uwate}番
     }
   }
 
+  "inline comments containing #" should {
+    "be kept whole on step lines" in {
+      forall(List("*", "＊")) { mark =>
+        parser(s"1 ７六歩(77) ${mark}best #1 move\n変化：1手\n1 ２六歩(27) ${mark}try #2") must beValid
+          .like { case p =>
+            val step = p.parsedSteps.value.head
+            step.metas.comments must_== List("best #1 move")
+            step.metas.variations.head.value.head.metas.comments must_== List("try #2")
+          }
+      }
+    }
+    "be kept whole on termination lines" in {
+      parser("1 ７六歩(77)\n2 投了 *lost #1 seed") must beValid.like { case p =>
+        p.parsedSteps.value.head.metas.comments must_== List("lost #1 seed")
+      }
+    }
+    "still be stripped when # comes first" in {
+      parser("先手：A*B # note\n1 ７六歩(77) # note *not a comment") must beValid.like { case p =>
+        p.tags(_.Sente) must beSome("A*B")
+        p.parsedSteps.value.head.metas.comments must beEmpty
+      }
+    }
+  }
+
   "times" should {
     "reject clocks outside the millisecond range in main lines and variations" in {
       forall(
@@ -589,6 +613,25 @@ ${uwate}番
     """) must beValid.like { case p =>
       p.tags(_.Sente) must beSome("A&B")
       p.tags(_.Gote) must beSome("C#D")
+    }
+  }
+
+  "parse long runs of spaces in linear time" in {
+    val spaces = " " * 100000
+    forall(
+      List(
+        (s"棋戦：a${spaces}b\n1 ７六歩(77)", Some(s"a${spaces}b")),
+        (s"1 ７六歩(77)${spaces}*b", None),
+      ),
+    ) { case (record, event) =>
+      val start  = System.nanoTime()
+      val result = parser(record)
+      // quadratic parsing takes far longer than this
+      Duration.ofNanos(System.nanoTime() - start).toMillis must be_<(5000L)
+      result must beValid.like { case p =>
+        p.parsedSteps.value must haveSize(1)
+        p.tags(_.Event) must_== event
+      }
     }
   }
 

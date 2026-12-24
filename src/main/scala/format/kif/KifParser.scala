@@ -71,8 +71,22 @@ object KifParser {
   private[kif] val commentRegex =
     raw"""\*|＊""".r
 
+  // The lookbehind keeps long runs of whitespace linear
   private val inlineCommentRegex =
-    raw"""\s+#.*$$""".r
+    raw"""(?<!\s)\s+#.*$$""".r
+
+  private def isStepLine(line: String): Boolean =
+    moveOrDropLineRegex.matches(line) || terminationLineRegex.matches(line)
+
+  // On step lines # is kept inside * comments
+  private def stripInlineComment(line: String): String = {
+    val commentStart = line.indexWhere(c => c == '*' || c == '＊')
+    if (commentStart >= 0 && isStepLine(line)) {
+      val beforeComment = line.take(commentStart)
+      val stripped      = inlineCommentRegex.replaceFirstIn(beforeComment, "")
+      if (stripped == beforeComment) line else stripped
+    } else inlineCommentRegex.replaceFirstIn(line, "")
+  }
 
   // Moves and terminations never contain # or &, so anything from them on is a comment,
   private def stripStepLineComment(line: String): String = {
@@ -81,7 +95,7 @@ object KifParser {
     if (cut < 0) line
     else {
       val stripped = line.take(cut).trim
-      if (moveOrDropLineRegex.matches(stripped) || terminationLineRegex.matches(stripped))
+      if (isStepLine(stripped))
         s"$stripped ${line.drop(beforeComment.length)}".trim
       else line
     }
@@ -109,7 +123,7 @@ object KifParser {
           case l if !commentRegex.matches(l.trim.take(1)) =>
             val t = l.trim
             if (t.startsWith("#") || t.startsWith("&")) ""
-            else stripStepLineComment(inlineCommentRegex.replaceFirstIn(t, ""))
+            else stripStepLineComment(stripInlineComment(t))
           case l => l.trim
         } // remove # or & comment lines and trailing ' #' comments, but keep them in * comments
         .filterNot(l => l.isEmpty || l.startsWith("まで") || commentRegex.matches(l))
