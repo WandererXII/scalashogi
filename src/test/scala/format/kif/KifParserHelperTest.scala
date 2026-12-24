@@ -49,6 +49,17 @@ class KifParserHelperTest extends ShogiTest {
     )
   }
 
+  "Hands with several spaces between pieces" in {
+    val ranks = List.fill(9)("|" + "・" * 9 + "|").mkString("\n")
+    forall(List("飛　角", "飛　　角", "飛 　 角", "　飛　　　角　")) { hand =>
+      parseAndCompare(
+        s"後手の持駒：$hand\n$ranks\n先手の持駒：金二　　歩",
+        None,
+        Sfen("9/9/9/9/9/9/9/9/9 b 2GPrb"),
+      )
+    }
+  }
+
   "Chushogi board" in {
     parseAndCompare(
       """ １２ １１ １０ ９  ８  ７  ６  ５  ４  ３  ２  １

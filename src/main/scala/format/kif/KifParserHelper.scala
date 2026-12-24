@@ -160,8 +160,9 @@ object KifParserHelper {
       val values = (str.split(":").lastOption | "").trim
       if (values == "なし" || values == "") valid(Hand.empty)
       else
-        values.split(" ").foldLeft[Validated[String, Hand]](valid(Hand.empty)) { case (acc, cur) =>
-          acc andThen (parseHandPiece(cur, _))
+        fieldSeparator.split(values).foldLeft[Validated[String, Hand]](valid(Hand.empty)) {
+          case (acc, cur) =>
+            acc andThen (parseHandPiece(cur, _))
         }
     }
 
