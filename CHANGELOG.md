@@ -14,3 +14,5 @@
 - KIF export now writes `手数＝` for positions with a later starting step, termination steps for special chushogi results, and the correct winner for perpetual check.
 - CSA now accepts unknown endings without discarding the moves, treats `MAX_MOVES` as a draw, and uses the parsed side to move when exporting.
 - KIF and CSA parsers return an error instead of throwing on stack overflow, and handle line breaks and whitespace more consistently.
+- KIF parser fixes: slow parsing of long runs of spaces, variations following a two-step lion move variation, comments and clock of the first lion step, `#` inside comments on step lines, step times with hours, and repeated spaces between pieces in hand.
+- CSA parser keeps commas in header values, and CSA export writes `%HIKIWAKE` for draws.
