@@ -150,6 +150,7 @@ object Csa {
       case Mate if winnerTurn => "%+ILLEGAL_ACTION".some // pawn checkmate
       case Mate | Stalemate   => "%TSUMI".some
       case Repetition         => "%SENNICHITE".some
+      case Draw               => "%HIKIWAKE".some
       case Impasse27          => "%KACHI".some
       case IllegalMove        => "%ILLEGAL_MOVE".some
       case _                  => None

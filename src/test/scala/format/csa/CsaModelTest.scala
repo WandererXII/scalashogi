@@ -86,6 +86,16 @@ class CsaModelTest extends ShogiTest {
     }
   }
 
+  "draw export and import preserve the result" in {
+    createTerminationStep(Status.Draw, winnerTurn = false, None) must beSome.like {
+      case termination =>
+        termination must_== "%HIKIWAKE"
+        CsaParser.full(s"PI\n+\n+7776FU\n$termination") must beValid.like { case p =>
+          p.tags(_.Result) must beSome("draw")
+        }
+    }
+  }
+
   "render only the positive hand counts in a CSA position" in {
     val hand     = Hand(Map[DroppableRole, Int](Pawn -> -1, Gold -> 1))
     val position = Sfen("4k4/9/9/9/9/9/9/9/4K4 b - 1").toPosition(Standard).get
