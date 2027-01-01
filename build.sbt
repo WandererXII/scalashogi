@@ -1,6 +1,6 @@
 name := "scalashogi"
 
-version := "14.0.0"
+version := "14.0.1"
 
 scalaVersion := "2.13.18"
 
